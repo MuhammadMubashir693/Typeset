@@ -3,7 +3,17 @@ import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { Check, Clipboard, FileText, Sparkles, Trash2 } from "lucide-react";
+import {
+  Check,
+  Clipboard,
+  Download,
+  FileText,
+  PanelsTopLeft,
+  Rows2,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import "katex/dist/katex.min.css";
 
 function normalizeMathDelimiters(source) {
@@ -74,22 +84,34 @@ function App() {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
   const [editorShare, setEditorShare] = useState(50);
+  const [viewMode, setViewMode] = useState("side-by-side");
+  const [singleView, setSingleView] = useState("original");
+  const [fileName, setFileName] = useState("document");
+  const [importError, setImportError] = useState("");
   const workspaceRef = useRef(null);
+  const fileInputRef = useRef(null);
   const renderedText = useMemo(() => normalizeMathDelimiters(text), [text]);
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
-  function updateEditorShare(clientX) {
+  function updateEditorShare(pointerPosition) {
     const bounds = workspaceRef.current?.getBoundingClientRect();
     if (!bounds) return;
 
-    const share = ((clientX - bounds.left) / bounds.width) * 100;
+    const position =
+      viewMode === "stacked"
+        ? ((pointerPosition - bounds.top) / bounds.height) * 100
+        : ((pointerPosition - bounds.left) / bounds.width) * 100;
+    const share = position;
     setEditorShare(Math.min(70, Math.max(30, share)));
   }
 
   function handleResizeKeyDown(event) {
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const resizeKeys =
+      viewMode === "stacked" ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+    if (resizeKeys.includes(event.key)) {
       event.preventDefault();
-      const step = event.key === "ArrowLeft" ? -5 : 5;
+      const step =
+        event.key === "ArrowLeft" || event.key === "ArrowUp" ? -5 : 5;
       setEditorShare((share) => Math.min(70, Math.max(30, share + step)));
     } else if (event.key === "Home") {
       event.preventDefault();
@@ -108,6 +130,38 @@ function App() {
     } catch (error) {
       console.error("Could not copy the source text.", error);
     }
+  }
+
+  async function importFile(event) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!/\.(md|markdown)$/i.test(file.name)) {
+      setImportError("Choose a Markdown file (.md or .markdown).");
+      input.value = "";
+      return;
+    }
+
+    try {
+      setText(await file.text());
+      setFileName(file.name.replace(/\.(md|markdown)$/i, ""));
+      setImportError("");
+    } catch (error) {
+      console.error("Could not read the Markdown file.", error);
+      setImportError("Could not read that file. Please try again.");
+    }
+    input.value = "";
+  }
+
+  function exportFile() {
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${fileName || "document"}.md`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   return (
@@ -129,6 +183,25 @@ function App() {
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            <input
+              accept=".md,.markdown,text/markdown"
+              className="sr-only"
+              onChange={importFile}
+              ref={fileInputRef}
+              type="file"
+            />
+            <button
+              className="toolbar-button"
+              onClick={() => fileInputRef.current?.click()}
+              type="button"
+            >
+              <Upload size={15} strokeWidth={1.8} />
+              <span>Import .md</span>
+            </button>
+            <button className="toolbar-button" onClick={exportFile} type="button">
+              <Download size={15} strokeWidth={1.8} />
+              <span>Export .md</span>
+            </button>
             <div className="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs text-slate-300 sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               Changes render instantly
@@ -154,6 +227,11 @@ function App() {
             </button>
           </div>
         </header>
+        {importError && (
+          <p aria-live="polite" className="mb-4 text-right text-xs text-rose-300">
+            {importError}
+          </p>
+        )}
 
         <section className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -174,21 +252,62 @@ function App() {
           </div>
         </section>
 
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div aria-label="Workspace layout" className="view-tabs" role="tablist">
+            {[
+              { id: "side-by-side", label: "Side by side", Icon: PanelsTopLeft },
+              { id: "stacked", label: "Original up · formatted down", Icon: Rows2 },
+              { id: "single", label: "One at a time", Icon: FileText },
+            ].map(({ id, label, Icon }) => (
+              <button
+                aria-selected={viewMode === id}
+                className={`view-tab${viewMode === id ? " is-active" : ""}`}
+                key={id}
+                onClick={() => setViewMode(id)}
+                role="tab"
+                type="button"
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {viewMode === "single" && (
+            <div aria-label="Choose panel" className="view-tabs" role="tablist">
+              {[
+                ["original", "Original"],
+                ["formatted", "Formatted"],
+              ].map(([id, label]) => (
+                <button
+                  aria-selected={singleView === id}
+                  className={`view-tab${singleView === id ? " is-active" : ""}`}
+                  key={id}
+                  onClick={() => setSingleView(id)}
+                  role="tab"
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <section
-          className="workspace-grid grid min-h-[calc(100vh-235px)] overflow-hidden rounded-[20px] border border-slate-800 bg-slate-900 shadow-[0_12px_50px_-25px_rgba(0,0,0,0.8)]"
+          className={`workspace-grid grid view-${viewMode} min-h-[calc(100vh-235px)] overflow-hidden rounded-[20px] border border-slate-800 bg-slate-900 shadow-[0_12px_50px_-25px_rgba(0,0,0,0.8)]`}
           ref={workspaceRef}
           style={{
             "--editor-fr": `${editorShare}fr`,
             "--preview-fr": `${100 - editorShare}fr`,
           }}
         >
-          <div className="editor-panel flex min-h-[620px] min-w-0 flex-col border-b border-slate-800 lg:border-b-0 lg:border-r">
+          <div className={`editor-panel flex min-h-[620px] min-w-0 flex-col border-b border-slate-800 lg:border-b-0 lg:border-r${viewMode === "single" && singleView !== "original" ? " hidden" : ""}`}>
             <div className="panel-heading flex h-[55px] shrink-0 items-center justify-between border-b border-slate-800 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-[25px] w-[25px] items-center justify-center rounded-md bg-indigo-500/10 text-indigo-300">
                   <FileText size={13} />
                 </div>
-                <span className="text-[13px] font-semibold">Editor</span>
+                <span className="text-[13px] font-semibold">Original</span>
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">.md</span>
               </div>
               <span className="text-[11px] text-slate-500">Supports LaTeX math</span>
@@ -218,8 +337,8 @@ function App() {
           </div>
 
           <div
-            aria-label="Resize editor and preview panels"
-            aria-orientation="vertical"
+            aria-label="Resize original and formatted panels"
+            aria-orientation={viewMode === "stacked" ? "horizontal" : "vertical"}
             aria-valuemax={70}
             aria-valuemin={30}
             aria-valuenow={Math.round(editorShare)}
@@ -229,11 +348,11 @@ function App() {
             onPointerDown={(event) => {
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
-              updateEditorShare(event.clientX);
+              updateEditorShare(viewMode === "stacked" ? event.clientY : event.clientX);
             }}
             onPointerMove={(event) => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                updateEditorShare(event.clientX);
+                updateEditorShare(viewMode === "stacked" ? event.clientY : event.clientX);
               }
             }}
             role="separator"
@@ -242,13 +361,13 @@ function App() {
             <span aria-hidden="true" />
           </div>
 
-          <div className="preview-panel flex min-h-[620px] min-w-0 flex-col">
+          <div className={`preview-panel flex min-h-[620px] min-w-0 flex-col${viewMode === "single" && singleView !== "formatted" ? " hidden" : ""}`}>
             <div className="panel-heading flex h-[55px] shrink-0 items-center justify-between border-b border-slate-800 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-[25px] w-[25px] items-center justify-center rounded-md bg-emerald-500/10 text-emerald-300">
                   <Sparkles size={13} />
                 </div>
-                <span className="text-[13px] font-semibold">Preview</span>
+                <span className="text-[13px] font-semibold">Formatted</span>
               </div>
               <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

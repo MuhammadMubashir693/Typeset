@@ -74,6 +74,41 @@ button:disabled {
   background: #626ef0;
 }
 
+.view-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  border: 1px solid #222c40;
+  border-radius: 11px;
+  padding: 3px;
+  background: rgba(16, 22, 37, 0.9);
+}
+
+.view-tab {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 550;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.view-tab:hover {
+  color: #e2e8f0;
+}
+
+.view-tab.is-active {
+  border-color: #3a4564;
+  background: #202a41;
+  color: #c7d2fe;
+}
+
 .toolbar-button:active,
 .copy-button:active {
   transform: translateY(1px);
@@ -89,6 +124,18 @@ button:disabled {
   box-shadow: 0 16px 55px -28px rgba(0, 0, 0, 0.9);
 }
 
+.workspace-grid.view-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    minmax(620px, var(--editor-fr, 1fr))
+    12px
+    minmax(620px, var(--preview-fr, 1fr));
+}
+
+.workspace-grid.view-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .resize-handle {
   position: relative;
   display: flex;
@@ -99,6 +146,34 @@ button:disabled {
   user-select: none;
   background: #101625;
   transition: background-color 140ms ease;
+}
+
+.view-stacked .resize-handle {
+  cursor: row-resize;
+}
+
+.view-stacked .resize-handle span {
+  width: 38px;
+  height: 4px;
+  border: 0;
+  border-top: 1px solid #3b4862;
+  border-bottom: 1px solid #3b4862;
+}
+
+.view-stacked .resize-handle:hover span,
+.view-stacked .resize-handle:focus-visible span {
+  width: 52px;
+  height: 4px;
+  border-color: #818cf8;
+}
+
+.view-stacked .editor-panel {
+  border-right: 0;
+  border-bottom: 1px solid #222c40;
+}
+
+.view-single .resize-handle {
+  display: none;
 }
 
 .resize-handle span {
