@@ -389,6 +389,26 @@ function App() {
                           <table {...props} />
                         </div>
                       ),
+                      pre: ({ children, ...props }) => {
+                        const code = React.Children.toArray(children).find(
+                          (child) => React.isValidElement(child) && child.type === "code",
+                        );
+                        const languageClass = code?.props.className;
+                        const language =
+                          typeof languageClass === "string"
+                            ? languageClass.match(/(?:^|\s)language-([^\s]+)/)?.[1]
+                            : null;
+                        const label = language ? language.toUpperCase() : "CODE";
+
+                        return (
+                          <pre {...props}>
+                            <span aria-label={`Code language: ${label}`} className="code-language-ribbon">
+                              {label}
+                            </span>
+                            {children}
+                          </pre>
+                        );
+                      },
                     }}
                     remarkPlugins={[remarkGfm, remarkMath]}
                     rehypePlugins={[rehypeKatex]}
